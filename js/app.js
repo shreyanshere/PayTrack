@@ -16,6 +16,36 @@
 
   const VALID_FX = new Set(['slide', 'flip', 'curtain', 'crt', 'iris', 'none']);
 
+  const PALETTE_KEY = 'paytrack_palette_v1';
+  const PALETTES = [
+    { id: 'ocean-cyan', name: 'Ocean Cyan', primary: '#008c9e', rgb: '0, 140, 158', accent2: '#00dffc', colors: ['#005f6b', '#008c9e', '#00b4cc', '#00dffc', '#343838'] },
+    { id: 'deep-emerald', name: 'Deep Emerald', primary: '#036564', rgb: '3, 101, 100', accent2: '#cdb380', colors: ['#031634', '#033649', '#036564', '#cdb380', '#e8ddcb'] },
+    { id: 'mint-coral', name: 'Mint & Coral', primary: '#0d9488', rgb: '13, 148, 136', accent2: '#ff6b6b', colors: ['#556270', '#4ecdc4', '#c7f464', '#ff6b6b', '#c44d58'] },
+    { id: 'sunset-sky', name: 'Sunset Sky', primary: '#f38630', rgb: '243, 134, 48', accent2: '#69d2e7', colors: ['#69d2e7', '#a7dbd8', '#e0e4cc', '#f38630', '#fa6900'] },
+    { id: 'rose-sage', name: 'Rose & Sage', primary: '#fe4365', rgb: '254, 67, 101', accent2: '#83af9b', colors: ['#fe4365', '#fc9d9a', '#f9cdad', '#c8c8a9', '#83af9b'] },
+    { id: 'indigo-glass', name: 'Indigo Glass', primary: '#4f46e5', rgb: '79, 70, 229', accent2: '#38bdf8', colors: ['#4f46e5', '#818cf8', '#c084fc', '#38bdf8', '#34d399'] }
+  ];
+  let activePaletteId = 'ocean-cyan';
+
+  function hexToRgba(hex, alpha) {
+    const clean = hex.replace('#', '');
+    const n = parseInt(clean, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+
+  function applyPalette(id) {
+    const p = PALETTES.find(x => x.id === id) || PALETTES[0];
+    activePaletteId = p.id;
+    const root = document.documentElement.style;
+    root.setProperty('--primary', p.primary);
+    root.setProperty('--primary-rgb', p.rgb);
+    root.setProperty('--accent-2', p.accent2);
+    root.setProperty('--orb-1', hexToRgba(p.colors[1], 0.5));
+    root.setProperty('--orb-2', hexToRgba(p.colors[3], 0.45));
+    root.setProperty('--orb-3', hexToRgba(p.colors[0], 0.36));
+    localStorage.setItem(PALETTE_KEY, p.id);
+  }
+
   function loadFxSettings() {
     try {
       const saved = JSON.parse(localStorage.getItem(FX_KEY) || '{}');
@@ -587,6 +617,18 @@
     document.getElementById('fxSpeedSelect').value = fxSettings.speed;
     document.getElementById('fxOrbsSwitch').checked = fxSettings.orbs;
     document.getElementById('fxSpotlightSwitch').checked = fxSettings.spotlight;
+
+    document.getElementById('paletteGrid').innerHTML = PALETTES.map(p => `
+      <button type="button" class="palette-card ${p.id === activePaletteId ? 'active' : ''}" data-pick-palette="${p.id}">
+        <div class="palette-head">
+          <span>${p.name}</span>
+          ${p.id === activePaletteId ? '<span class="tag">Active</span>' : ''}
+        </div>
+        <div class="palette-swatches">
+          ${p.colors.map(c => `<span class="swatch-dot" style="background:${c}" title="${c}"></span>`).join('')}
+        </div>
+      </button>
+    `).join('');
   }
 
   function populateStaticDropdowns() {
@@ -1084,6 +1126,14 @@
       if (calDay) {
         selectedCalDate = calDay.dataset.calDay;
         renderCalendarModal();
+        return;
+      }
+
+      const palBtn = e.target.closest('[data-pick-palette]');
+      if (palBtn) {
+        applyPalette(palBtn.dataset.pickPalette);
+        renderSettings();
+        toast('Color palette applied');
       }
     });
 
@@ -1105,6 +1155,7 @@
   function init() {
     const theme = localStorage.getItem('paytrack_theme') || 'light';
     document.documentElement.setAttribute('data-theme', theme);
+    applyPalette(localStorage.getItem(PALETTE_KEY) || 'ocean-cyan');
     loadFxSettings();
     window.PayTrackStore.load();
     selectedCalDate = window.PayTrackStore.localDateStr();

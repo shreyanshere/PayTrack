@@ -9,8 +9,13 @@
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --text: #0f172a;
   --text-muted: #475569;
-  --primary: #4f46e5;
-  --primary-soft: rgba(79, 70, 229, 0.14);
+  --primary: #008c9e;
+  --primary-rgb: 0, 140, 158;
+  --accent-2: #00dffc;
+  --orb-1: rgba(0, 180, 204, 0.52);
+  --orb-2: rgba(0, 223, 252, 0.46);
+  --orb-3: rgba(0, 95, 107, 0.35);
+  --primary-soft: rgba(var(--primary-rgb), 0.14);
   --income: #059669;
   --expense: #dc2626;
   --warning-bg: rgba(254, 243, 199, 0.82);
@@ -29,8 +34,7 @@
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --text: #f8fafc;
   --text-muted: #94a3b8;
-  --primary: #818cf8;
-  --primary-soft: rgba(129, 140, 248, 0.2);
+  --primary-soft: rgba(var(--primary-rgb), 0.22);
   --income: #34d399;
   --expense: #f87171;
   --warning-bg: rgba(245, 158, 11, 0.2);
@@ -78,7 +82,7 @@ body {
 .orb-1 {
   width: 560px;
   height: 560px;
-  background: radial-gradient(circle, rgba(129, 140, 248, 0.55) 0%, rgba(192, 132, 252, 0.25) 45%, transparent 70%);
+  background: radial-gradient(circle, var(--orb-1) 0%, transparent 68%);
   top: -150px;
   left: -100px;
   animation: floatFluid1 18s ease-in-out infinite alternate;
@@ -87,7 +91,7 @@ body {
 .orb-2 {
   width: 520px;
   height: 520px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.55) 0%, rgba(129, 140, 248, 0.25) 45%, transparent 70%);
+  background: radial-gradient(circle, var(--orb-2) 0%, transparent 68%);
   bottom: -140px;
   right: -80px;
   animation: floatFluid2 22s ease-in-out infinite alternate;
@@ -96,7 +100,7 @@ body {
 .orb-3 {
   width: 440px;
   height: 440px;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.45) 0%, rgba(96, 165, 250, 0.22) 45%, transparent 70%);
+  background: radial-gradient(circle, var(--orb-3) 0%, transparent 68%);
   top: 40%;
   left: 45%;
   animation: floatFluid3 25s ease-in-out infinite alternate;
@@ -466,7 +470,7 @@ body.no-spotlight .list-row:hover {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(79, 70, 229, 0.18), transparent 65%);
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--primary-rgb), 0.18), transparent 65%);
   transition: opacity 0.25s ease;
 }
 
@@ -474,7 +478,7 @@ body.no-spotlight .list-row:hover {
 [data-theme="dark"] .card::before,
 [data-theme="dark"] .broker-card::before,
 [data-theme="dark"] .rem-card::before {
-  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(129, 140, 248, 0.28), transparent 65%);
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--primary-rgb), 0.28), transparent 65%);
 }
 
 .kpi-card:hover::before, .card:hover::before, .broker-card:hover::before, .rem-card:hover::before {
@@ -1047,8 +1051,56 @@ select:focus, input:focus, textarea:focus { border-color: var(--primary); }
 .cat-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--primary), #38bdf8);
+  background: linear-gradient(90deg, var(--primary), var(--accent-2));
   transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Color Palette Picker */
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.palette-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.palette-card:hover { transform: translateY(-2px); }
+.palette-card.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.palette-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.palette-swatches {
+  display: flex;
+  gap: 6px;
+}
+
+.swatch-dot {
+  flex: 1;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 @media (max-width: 960px) {
