@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayTrack — Unified Statement, Stocks & Loans</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/supabase-client.js" defer></script>
+  <script src="js/importer.js" defer></script>
+  <script src="js/store.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <!-- Animated Fluid Gradient Background for Liquid Glass -->
+  <div class="liquid-bg" aria-hidden="true">
+    <div class="liquid-orb orb-1"></div>
+    <div class="liquid-orb orb-2"></div>
+    <div class="liquid-orb orb-3"></div>
+  </div>
+
+  <!-- Clean Top Navbar (PayTrack Style) -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="3"/>
+            <path d="M2 10h20"/>
+          </svg>
+        </div>
+        <span class="brand-title">PayTrack</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main Navigation">
+        <button class="nav-tab active" data-tab="statement">Statement</button>
+        <button class="nav-tab" data-tab="stocks">Stocks &amp; SIPs</button>
+        <button class="nav-tab" data-tab="loans">Loans &amp; Debt</button>
+        <button class="nav-tab" data-tab="lent">Money Lent</button>
+        <button class="nav-tab" data-tab="settings">Settings</button>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="month-pill" id="monthSwitcherWrap">
+          <button class="icon-btn-sm" id="prevMonthBtn" aria-label="Previous month">&#8249;</button>
+          <span id="activeMonthLabel">Dec 2026</span>
+          <button class="icon-btn-sm" id="nextMonthBtn" aria-label="Next month">&#8250;</button>
+          <button class="icon-btn-sm" id="openCalendarBtn" title="Spend Calendar" aria-label="Spend Calendar">📅</button>
+        </div>
+        <button class="btn btn-primary" id="topPrimaryBtn">+ Add / Import</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. UNIFIED STATEMENT TAB -->
+    <section class="tab-panel active" id="tab-statement">
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Spent</div>
+          <div class="kpi-value text-expense" id="stmtSpent">₹0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Received</div>
+          <div class="kpi-value text-income" id="stmtReceived">₹0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Net Monthly Flow</div>
+          <div class="kpi-value" id="stmtNet">₹0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Monthly Payment Reminders</h2>
+            <p class="sub">Rent, Wi-Fi, EMIs &amp; monthly bills — click Mark Paid to log into Statement</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="openAddReminderBtn">+ Add Reminder</button>
+        </div>
+        <div class="reminders-grid" id="remindersGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Select Apps to Show</h2>
+            <p class="sub">Pick which payment apps appear in your monthly statement</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline btn-sm" id="stmtImportBtn">+ Import SMS / CSV / Email</button>
+            <button class="btn btn-ghost btn-sm" id="stmtToggleAllAppsBtn">Toggle All</button>
+          </div>
+        </div>
+        <div class="pill-bar" id="paymentAppPills"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 id="stmtHeading">Monthly Statement by Category</h2>
+            <p class="sub" id="stmtCountSub">0 transactions</p>
+          </div>
+          <div class="head-actions">
+            <select id="stmtCategoryFilter" aria-label="Filter by category">
+              <option value="all">All Categories</option>
+            </select>
+            <button class="btn btn-outline btn-sm" id="exportCsvBtn">Export CSV</button>
+          </div>
+        </div>
+        <div class="rows-list" id="statementList"></div>
+      </div>
+    </section>
+
+    <!-- 2. STOCKS & SIPs TAB -->
+    <section class="tab-panel" id="tab-stocks">
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Invested</div>
+          <div class="kpi-value" id="stkInvested">₹0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Current Value</div>
+          <div class="kpi-value" id="stkCurrent">₹0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Gain / Loss</div>
+          <div class="kpi-value" id="stkGainLoss">₹0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Investing Apps</h2>
+            <p class="sub">Switch an app OFF to hide its holdings and exclude it from totals</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="openAddBrokerBtn">+ Add Investing App</button>
+        </div>
+        <div class="broker-grid" id="investingAppsGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Your Stock &amp; SIP Investments</h2>
+            <p class="sub" id="stkCountSub">0 investments</p>
+          </div>
+        </div>
+        <div class="rows-list" id="holdingsList"></div>
+      </div>
+    </section>
+
+    <!-- 3. LOANS & DEBT TAB -->
+    <section class="tab-panel" id="tab-loans">
+      <div class="reminder-banner hidden" id="weeklyReminderBanner">
+        <span>🔔</span>
+        <span id="weeklyReminderText">Weekly Reminder: You have unpaid loans to return.</span>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Total To Pay Back</div>
+          <div class="kpi-value text-expense" id="loanTotalOwed">₹0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Active Loans</div>
+          <div class="kpi-value" id="loanActiveCount">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Settled Loans</div>
+          <div class="kpi-value text-income" id="loanSettledCount">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Loans &amp; Money Borrowed</h2>
+            <p class="sub">Manually track money taken from someone — weekly reminder stays active until marked paid</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="openAddLoanBtn">+ Add Loan</button>
+        </div>
+        <div class="rows-list" id="loansList"></div>
+      </div>
+    </section>
+
+    <!-- 3B. MONEY LENT TAB (Lender Tracker) -->
+    <section class="tab-panel" id="tab-lent">
+      <div class="reminder-banner hidden" id="lentReminderBanner">
+        <span>🔔</span>
+        <span id="lentReminderText">Weekly Reminder: Pending money to collect.</span>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Total To Receive Back</div>
+          <div class="kpi-value text-income" id="lentTotalReceivable">₹0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Active Lent</div>
+          <div class="kpi-value" id="lentActiveCount">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Received Back</div>
+          <div class="kpi-value text-income" id="lentSettledCount">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Money Lent (Lender Tracker)</h2>
+            <p class="sub">Track money you gave to others — weekly reminder stays active until marked received</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="openAddLentBtn">+ Add Money Lent</button>
+        </div>
+        <div class="rows-list" id="lendsList"></div>
+      </div>
+    </section>
+
+    <!-- 4. SETTINGS TAB -->
+    <section class="tab-panel" id="tab-settings">
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Data Sources</h2>
+              <p class="sub">Control where PayTrack reads and displays your payment history from</p>
+            </div>
+          </div>
+          <div class="settings-list" id="dataSourcesList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Preferences &amp; Cloud Sync</h2>
+              <p class="sub">Appearance, demo data, and optional Supabase backup</p>
+            </div>
+          </div>
+          <div class="settings-list">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Dark Mode</div>
+                <div class="sub">Switch between light and dark theme</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="darkModeSwitch" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Supabase Cloud Sync</div>
+                <div class="sub" id="sbStatusLabel">Local storage mode (click Configure to connect)</div>
+              </div>
+              <button class="btn btn-outline btn-sm" id="openSupabaseModalBtn">Configure</button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Security PIN</div>
+                <div class="sub" id="pinStatusLabel">Not set (protects Reset &amp; Clear Data)</div>
+              </div>
+              <button class="btn btn-outline btn-sm" id="openSetPinBtn">Set PIN</button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Reset Demo Data</div>
+                <div class="sub">Restore initial sample transactions, stocks, and loans</div>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="resetDemoBtn">Restore Demo</button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Clear All Data</div>
+                <div class="sub">Wipe all data and start fresh from ₹0</div>
+              </div>
+              <button class="btn btn-outline btn-sm text-expense" id="clearAllDataBtn">Clear All</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: Add Payment / Import SMS, Email, CSV -->
+  <div class="modal-backdrop" id="paymentModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Add or Import Payments</h2>
+        <button class="icon-btn-sm" data-close="paymentModal">&times;</button>
+      </div>
+      <div class="seg-tabs">
+        <button type="button" class="seg-btn active" id="modeManualBtn">Manual Entry</button>
+        <button type="button" class="seg-btn" id="modeSmsBtn">Paste SMS / Email</button>
+        <button type="button" class="seg-btn" id="modeCsvBtn">Bank CSV</button>
+      </div>
+
+      <form id="manualTxForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="txType">Type</label>
+            <select id="txType">
+              <option value="expense">Expense (Spent)</option>
+              <option value="income">Income (Received)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="txAmount">Amount (₹)</label>
+            <input type="number" id="txAmount" min="1" step="0.01" placeholder="0" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="txDesc">Description</label>
+          <input type="text" id="txDesc" placeholder="e.g. Zomato Lunch, Metro Card" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="txApp">App / Platform</label>
+            <select id="txApp"></select>
+          </div>
+          <div class="form-group">
+            <label for="txCategory">Category</label>
+            <select id="txCategory"></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="txDate">Date &amp; Time</label>
+            <input type="datetime-local" id="txDate" required />
+          </div>
+          <div class="form-group">
+            <label for="txMethod">Method</label>
+            <select id="txMethod">
+              <option value="UPI">UPI</option>
+              <option value="Bank">Bank</option>
+              <option value="Card">Card</option>
+              <option value="Wallet">Wallet</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="paymentModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Payment</button>
+        </div>
+      </form>
+
+      <div id="smsImportPane" class="hidden">
+        <div class="form-group">
+          <div class="label-between">
+            <label for="smsTextInput">Paste Bank / UPI SMS or Email Alert lines</label>
+            <button type="button" class="link-btn" id="loadSampleSmsBtn">Load Sample</button>
+          </div>
+          <textarea id="smsTextInput" rows="4" placeholder="Rs.320.00 debited via UPI/WhatsApp to Zomato Ref 432198"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="smsChannelSelect">Tag Source Channel As</label>
+            <select id="smsChannelSelect">
+              <option value="SMS">Via SMS</option>
+              <option value="Email">Via Email</option>
+            </select>
+          </div>
+          <div class="form-group" style="justify-content:flex-end">
+            <button type="button" class="btn btn-outline" id="previewSmsBtn">Preview Parsed</button>
+          </div>
+        </div>
+        <div id="importPreviewList" class="preview-list"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="paymentModal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="confirmImportBtn" disabled>Import (0)</button>
+        </div>
+      </div>
+
+      <div id="csvImportPane" class="hidden">
+        <div class="form-group">
+          <label for="csvFileInput">Upload Bank Statement CSV (YONO SBI, HDFC, etc.)</label>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+        </div>
+        <div id="csvPreviewList" class="preview-list"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="paymentModal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="confirmCsvImportBtn" disabled>Import CSV (0)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Stock / SIP -->
+  <div class="modal-backdrop" id="stockModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Add Stock / SIP</h2>
+        <button class="icon-btn-sm" data-close="stockModal">&times;</button>
+      </div>
+      <form id="stockForm">
+        <div class="form-group">
+          <label for="stkNameInput">Stock / Mutual Fund Name</label>
+          <input type="text" id="stkNameInput" placeholder="e.g. Nifty 50 Index SIP" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="stkBrokerInput">Investing App</label>
+            <select id="stkBrokerInput"></select>
+          </div>
+          <div class="form-group">
+            <label for="stkChannelInput">Source</label>
+            <select id="stkChannelInput">
+              <option value="Email">Via Email</option>
+              <option value="CSV">Via CSV</option>
+              <option value="Manual">Manual</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="stkInvInput">Invested Amount (₹)</label>
+            <input type="number" id="stkInvInput" min="1" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label for="stkCurInput">Current Value (₹)</label>
+            <input type="number" id="stkCurInput" min="0" step="0.01" required />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="stockModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Investment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Investing App -->
+  <div class="modal-backdrop" id="brokerModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Add Investing App</h2>
+        <button class="icon-btn-sm" data-close="brokerModal">&times;</button>
+      </div>
+      <form id="brokerForm">
+        <div class="form-group">
+          <label for="brokerNameInput">App / Broker Name</label>
+          <input type="text" id="brokerNameInput" placeholder="e.g. Upstox, INDmoney, Dhan" required />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="brokerModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add App</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Loan / Debt -->
+  <div class="modal-backdrop" id="loanModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Add Money Borrowed</h2>
+        <button class="icon-btn-sm" data-close="loanModal">&times;</button>
+      </div>
+      <form id="loanForm">
+        <div class="form-group">
+          <label for="loanPersonInput">Taken From (Person Name)</label>
+          <input type="text" id="loanPersonInput" placeholder="e.g. Rahul Sharma" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="loanAmountInput">Amount (₹)</label>
+            <input type="number" id="loanAmountInput" min="1" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label for="loanDateInput">Date Taken</label>
+            <input type="date" id="loanDateInput" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="loanNoteInput">Reason / Note</label>
+          <input type="text" id="loanNoteInput" placeholder="e.g. Bike repair, Dinner split" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="loanModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Loan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Money Lent -->
+  <div class="modal-backdrop" id="lentModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Add Money Lent</h2>
+        <button class="icon-btn-sm" data-close="lentModal">&times;</button>
+      </div>
+      <form id="lentForm">
+        <div class="form-group">
+          <label for="lentBorrowerInput">Given To (Borrower Name)</label>
+          <input type="text" id="lentBorrowerInput" placeholder="e.g. Karan Mehta" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="lentAmountInput">Amount (₹)</label>
+            <input type="number" id="lentAmountInput" min="1" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label for="lentDateInput">Date Given</label>
+            <input type="date" id="lentDateInput" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="lentNoteInput">Reason / Note</label>
+          <input type="text" id="lentNoteInput" placeholder="e.g. Concert tickets, Cab fare" />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="lentModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Record Partial Payment / Add More -->
+  <div class="modal-backdrop" id="recordCaseModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div>
+          <h2 id="recordCaseTitle">Record Activity</h2>
+          <p class="sub" id="recordCaseSub">Balance: ₹0</p>
+        </div>
+        <button class="icon-btn-sm" data-close="recordCaseModal">&times;</button>
+      </div>
+      <div class="seg-tabs" style="grid-template-columns: 1fr 1fr;">
+        <button type="button" class="seg-btn active" id="recActionRepayBtn">Paid / Received (- ₹)</button>
+        <button type="button" class="seg-btn" id="recActionAddBtn">Took / Gave More (+ ₹)</button>
+      </div>
+      <form id="recordCaseForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="recCaseAmountInput">Amount (₹)</label>
+            <input type="number" id="recCaseAmountInput" min="1" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label for="recCaseNoteInput">Note (Optional)</label>
+            <input type="text" id="recCaseNoteInput" placeholder="e.g. UPI partial" />
+          </div>
+        </div>
+        <div class="modal-foot" style="margin-top:4px; margin-bottom:12px;">
+          <button type="button" class="btn btn-ghost" data-close="recordCaseModal">Close</button>
+          <button type="submit" class="btn btn-primary">Update Record</button>
+        </div>
+      </form>
+      <div class="form-group" style="margin-bottom:0">
+        <label>Case History</label>
+        <div id="recordCaseHistory" class="preview-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Security PIN (Set or Verify) -->
+  <div class="modal-backdrop" id="pinModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="pinModalTitle">Security PIN</h2>
+        <button class="icon-btn-sm" data-close="pinModal">&times;</button>
+      </div>
+      <form id="pinForm">
+        <div class="form-group" id="pinCurrentGroup" class="hidden">
+          <label for="pinCurrentInput">Current 4-Digit PIN</label>
+          <input type="password" id="pinCurrentInput" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="••••" />
+        </div>
+        <div class="form-group">
+          <label for="pinValueInput" id="pinValueLabel">Enter 4-Digit PIN</label>
+          <input type="password" id="pinValueInput" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="••••" required />
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="pinModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="pinSubmitBtn">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Monthly Payment Reminder -->
+  <div class="modal-backdrop" id="reminderModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Add Monthly Reminder</h2>
+        <button class="icon-btn-sm" data-close="reminderModal">&times;</button>
+      </div>
+      <form id="reminderForm">
+        <div class="form-group">
+          <label for="remTitleInput">Payee / Bill Name</label>
+          <input type="text" id="remTitleInput" placeholder="e.g. Rent to Landlord, Wi-Fi" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="remAmountInput">Amount (₹)</label>
+            <input type="number" id="remAmountInput" min="1" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label for="remDueDayInput">Due Day (1–31)</label>
+            <input type="number" id="remDueDayInput" min="1" max="31" value="5" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="remCategoryInput">Category</label>
+            <select id="remCategoryInput"></select>
+          </div>
+          <div class="form-group">
+            <label for="remAppInput">Payment App</label>
+            <select id="remAppInput"></select>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="reminderModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Reminder</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Color-Coded Spend Calendar -->
+  <div class="modal-backdrop" id="calendarModal">
+    <div class="modal modal-lg" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div>
+          <h2 id="calModalTitle">Spend Calendar — Dec 2026</h2>
+          <p class="sub">Click any date to see all transactions on that day</p>
+        </div>
+        <button class="icon-btn-sm" data-close="calendarModal">&times;</button>
+      </div>
+      <div class="cal-legend">
+        <span class="leg-item"><span class="leg-dot none"></span>No Spend</span>
+        <span class="leg-item"><span class="leg-dot low"></span>Low (≤₹500)</span>
+        <span class="leg-item"><span class="leg-dot med"></span>Medium (≤₹2,500)</span>
+        <span class="leg-item"><span class="leg-dot high"></span>High (&gt;₹2,500)</span>
+      </div>
+      <div class="cal-weekdays">
+        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-day-box">
+        <div class="cal-day-title" id="calSelectedTitle">Select a day</div>
+        <div class="rows-list" id="calDayTxList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Supabase Config -->
+  <div class="modal-backdrop" id="supabaseModal">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Supabase Cloud Sync</h2>
+        <button class="icon-btn-sm" data-close="supabaseModal">&times;</button>
+      </div>
+      <div class="form-group">
+        <label for="sbUrlInput">Project URL</label>
+        <input type="url" id="sbUrlInput" placeholder="https://xyz.supabase.co" />
+      </div>
+      <div class="form-group">
+        <label for="sbKeyInput">Anon Public Key</label>
+        <input type="text" id="sbKeyInput" placeholder="eyJhbGciOi..." />
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close="supabaseModal">Close</button>
+        <button type="button" class="btn btn-primary" id="saveSbBtn">Save Connection</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+</body>
+</html>
