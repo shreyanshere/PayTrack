@@ -1,48 +1,48 @@
 /**
  * Smart Statement & UPI SMS Importer
  * Parses Bank CSV statements (YONO SBI, HDFC, ICICI, etc.) and pasted UPI/Bank SMS alerts,
- * auto-detecting Source App (Paytm, WhatsApp Pay, FamPay, Zerodha/Groww, etc.) and Category.
+ * auto-detecting Source App, Category, Payment Method, and Reference/UTR.
  */
 window.StatementImporter = (() => {
   function detectSourceApp(text) {
     const s = String(text || '').toLowerCase();
-    if (s.includes('@paytm') || s.includes('paytm')) return 'Paytm';
-    if (s.includes('whatsapp') || s.includes('@waicici') || s.includes('@wahdfc') || s.includes('@wasbi')) return 'WhatsApp Pay';
-    if (s.includes('fampay') || s.includes('@fam') || s.includes('famx')) return 'FamPay';
-    if (s.includes('zerodha') || s.includes('groww') || s.includes('iccl') || s.includes('mutual fund') || s.includes('sip') || s.includes('upstox') || s.includes('nse')) return 'Zerodha / Groww';
-    if (s.includes('phonepe') || s.includes('@ybl') || s.includes('@ibl') || s.includes('@axl')) return 'PhonePe';
-    if (s.includes('gpay') || s.includes('google pay') || s.includes('@okaxis') || s.includes('@okicici') || s.includes('@okhdfc') || s.includes('@oksbi')) return 'GPay';
-    if (s.includes('cred') || s.includes('dreamplug')) return 'CRED';
-    if (s.includes('yono') || s.includes('sbi') || s.includes('neft') || s.includes('imps') || s.includes('rtgs')) return 'YONO SBI';
+    if (s.includes('@paytm') || /\bpaytm\b/.test(s)) return 'Paytm';
+    if (/\bwhatsapp\b/.test(s) || s.includes('@waicici') || s.includes('@wahdfc') || s.includes('@wasbi')) return 'WhatsApp Pay';
+    if (/\bfampay\b/.test(s) || s.includes('@fam') || /\bfamx\b/.test(s)) return 'FamPay';
+    if (/\b(zerodha|groww|iccl|mutual fund|sip|upstox|nse)\b/.test(s)) return 'Zerodha / Groww';
+    if (/\bphonepe\b/.test(s) || s.includes('@ybl') || s.includes('@ibl') || s.includes('@axl')) return 'PhonePe';
+    if (/\bgpay\b/.test(s) || s.includes('google pay') || s.includes('@okaxis') || s.includes('@okicici') || s.includes('@okhdfc') || s.includes('@oksbi')) return 'GPay';
+    if (/\b(cred|dreamplug)\b/.test(s)) return 'CRED';
+    if (/\b(yono|sbi|neft|imps|rtgs)\b/.test(s)) return 'YONO SBI';
     return 'YONO SBI';
   }
 
   function detectCategory(text, type) {
     const s = String(text || '').toLowerCase();
     if (type === 'income') {
-      if (s.includes('salary') || s.includes('payroll')) return 'Salary';
-      if (s.includes('dividend') || s.includes('interest')) return 'Dividends & Returns';
-      if (s.includes('freelance') || s.includes('consulting')) return 'Freelance';
+      if (/\b(salary|payroll)\b/.test(s)) return 'Salary';
+      if (/\b(dividend|interest)\b/.test(s)) return 'Dividends & Returns';
+      if (/\b(freelance|consulting)\b/.test(s)) return 'Freelance';
       return 'Other';
     }
-    if (/(swiggy|zomato|blinkit|zepto|cafe|coffee|starbucks|restaurant|food|chai|pizza|burger|dining)/.test(s)) return 'Food & Dining';
-    if (/(sip|zerodha|groww|iccl|mutual fund|nifty|stock|demat|nps)/.test(s)) return 'Investments & SIP';
-    if (/(amazon|flipkart|myntra|ajio|nykaa|shopping|mall|dmart|mart|store)/.test(s)) return 'Shopping';
-    if (/(electricity|jio|airtel|vodafone|broadband|wifi|fiber|gas|water|recharge|bill|rent)/.test(s)) return 'Bills & Utilities';
-    if (/(uber|ola|rapido|metro|petrol|fuel|diesel|parking|toll|fastag)/.test(s)) return 'Transportation';
-    if (/(netflix|spotify|prime|hotstar|bookmyshow|pvr|inox|movie|game)/.test(s)) return 'Entertainment';
-    if (/(pharmacy|apollo|1mg|pharmeasy|hospital|clinic|medical|doctor|lab)/.test(s)) return 'Health';
-    if (/(udemy|coursera|book|tuition|college|school|course|exam)/.test(s)) return 'Education';
-    if (/(makemytrip|goibibo|indigo|airindia|irctc|train|flight|hotel|oyo|travel)/.test(s)) return 'Travel';
+    if (/\b(swiggy|zomato|blinkit|zepto|cafe|coffee|starbucks|restaurant|food|chai|pizza|burger|dining)\b/.test(s)) return 'Food & Dining';
+    if (/\b(sip|zerodha|groww|iccl|mutual fund|nifty|stock|demat|nps)\b/.test(s)) return 'Investments & SIP';
+    if (/\b(amazon|flipkart|myntra|ajio|nykaa|shopping|mall|dmart|mart|store)\b/.test(s)) return 'Shopping';
+    if (/\b(electricity|jio|airtel|vodafone|broadband|wifi|fiber|gas|water|recharge|bill|rent)\b/.test(s)) return 'Bills & Utilities';
+    if (/\b(uber|ola|rapido|metro|petrol|fuel|diesel|parking|toll|fastag)\b/.test(s)) return 'Transportation';
+    if (/\b(netflix|spotify|prime|hotstar|bookmyshow|pvr|inox|movie|game)\b/.test(s)) return 'Entertainment';
+    if (/\b(pharmacy|apollo|1mg|pharmeasy|hospital|clinic|medical|doctor|lab)\b/.test(s)) return 'Health';
+    if (/\b(udemy|coursera|book|tuition|college|school|course|exam)\b/.test(s)) return 'Education';
+    if (/\b(makemytrip|goibibo|indigo|airindia|irctc|train|flight|hotel|oyo|travel)\b/.test(s)) return 'Travel';
     return 'Other';
   }
 
   function detectMethod(text) {
     const s = String(text || '').toLowerCase();
-    if (s.includes('upi') || s.includes('@')) return 'UPI';
-    if (s.includes('card') || s.includes('pos') || s.includes('visa') || s.includes('mastercard')) return 'Card';
-    if (s.includes('wallet') || s.includes('fampay')) return 'Wallet';
-    if (s.includes('cash') || s.includes('atm')) return 'Cash';
+    if (/\bupi\b/.test(s) || s.includes('@')) return 'UPI';
+    if (/\b(card|pos|visa|mastercard)\b/.test(s)) return 'Card';
+    if (/\b(wallet|fampay)\b/.test(s)) return 'Wallet';
+    if (/\b(cash|atm)\b/.test(s)) return 'Cash';
     return 'Bank';
   }
 
@@ -52,11 +52,9 @@ window.StatementImporter = (() => {
     const pad = n => String(n).padStart(2, '0');
     const timePart = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
-    // YYYY-MM-DD
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
       return `${s.slice(0, 10)}T${timePart}`;
     }
-    // DD/MM/YYYY or DD-MM-YYYY
     const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
     if (dmy) {
       const dd = dmy[1].padStart(2, '0');
@@ -90,11 +88,26 @@ window.StatementImporter = (() => {
     return out;
   }
 
+  function findHeaderIndex(lines) {
+    const limit = Math.min(lines.length, 25);
+    for (let i = 0; i < limit; i++) {
+      const cols = splitCSVLine(lines[i]).map(h => h.toLowerCase());
+      const hasDate = cols.some(h => h.includes('date'));
+      const hasAmountOrDesc = cols.some(h =>
+        h.includes('narration') || h.includes('description') || h.includes('particular') ||
+        h.includes('remark') || h.includes('debit') || h.includes('credit') || h === 'amount' || h.includes('amt')
+      );
+      if (hasDate && hasAmountOrDesc && cols.length >= 3) return i;
+    }
+    return 0;
+  }
+
   function parseCSV(csvText) {
     const lines = String(csvText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length < 2) return [];
 
-    const headers = splitCSVLine(lines[0]).map(h => h.toLowerCase());
+    const headerIdx = findHeaderIndex(lines);
+    const headers = splitCSVLine(lines[headerIdx]).map(h => h.toLowerCase());
     const idxDate = headers.findIndex(h => h.includes('date'));
     const idxDesc = headers.findIndex(h => h.includes('narration') || h.includes('description') || h.includes('particular') || h.includes('remark'));
     const idxDebit = headers.findIndex(h => h.includes('debit') || h.includes('withdraw'));
@@ -104,11 +117,11 @@ window.StatementImporter = (() => {
     const idxRef = headers.findIndex(h => h.includes('ref') || h.includes('utr'));
 
     const results = [];
-    for (let i = 1; i < lines.length; i++) {
+    for (let i = headerIdx + 1; i < lines.length; i++) {
       const cols = splitCSVLine(lines[i]);
-      if (!cols.length) continue;
+      if (cols.length < 2) continue;
 
-      const rawDesc = (idxDesc >= 0 ? cols[idxDesc] : cols[1]) || 'Bank Transaction';
+      const rawDesc = (idxDesc >= 0 && cols[idxDesc] !== undefined ? cols[idxDesc] : cols[1]) || 'Bank Transaction';
       const cleanNum = v => Number(String(v || '0').replace(/[^0-9.-]/g, '')) || 0;
 
       let type = 'expense';
@@ -125,14 +138,15 @@ window.StatementImporter = (() => {
         }
       } else if (idxAmount >= 0) {
         amount = Math.abs(cleanNum(cols[idxAmount]));
-        const rawType = idxType >= 0 ? cols[idxType].toLowerCase() : '';
+        const rawType = idxType >= 0 ? String(cols[idxType] || '').toLowerCase() : '';
         type = rawType.includes('cr') || rawType.includes('inc') ? 'income' : 'expense';
       }
 
       if (!amount || amount <= 0) continue;
 
       const refMatch = rawDesc.match(/\b(\d{9,14})\b/);
-      const referenceId = (idxRef >= 0 && cols[idxRef]) ? cols[idxRef] : (refMatch ? refMatch[1] : null);
+      const rawRef = (idxRef >= 0 && cols[idxRef]) ? String(cols[idxRef]).trim() : '';
+      const referenceId = rawRef || (refMatch ? refMatch[1] : null);
       const sourceApp = detectSourceApp(rawDesc);
 
       results.push({
@@ -159,7 +173,7 @@ window.StatementImporter = (() => {
       const amount = Number(amtMatch[1].replace(/,/g, ''));
       if (!amount || amount <= 0) continue;
 
-      const isCredit = /(credited|received|deposited|cr\b)/i.test(line) && !/(debited|paid|spent)/i.test(line);
+      const isCredit = /(credited|received|deposited|\bcr\b)/i.test(line) && !/(debited|paid|spent)/i.test(line);
       const type = isCredit ? 'income' : 'expense';
 
       const refMatch = line.match(/(?:ref(?:\s*no)?|utr)[:\s#-]*([A-Z0-9]{6,18})/i);

@@ -10,7 +10,33 @@
   let pendingCsvItems = [];
   let recordTarget = { kind: 'loan', id: null, action: 'repay' };
   let pinModalState = { mode: 'set', onVerified: null };
-  let selectedCalDate = new Date().toISOString().slice(0, 10);
+  let selectedCalDate = '';
+  const FX_KEY = 'paytrack_fx_v1';
+  let fxSettings = { transition: 'slide', speed: '1', orbs: true, spotlight: true };
+
+  const VALID_FX = new Set(['slide', 'flip', 'curtain', 'crt', 'iris', 'none']);
+
+  function loadFxSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FX_KEY) || '{}');
+      fxSettings = {
+        transition: VALID_FX.has(saved.transition) ? saved.transition : 'slide',
+        speed: saved.speed || '1',
+        orbs: saved.orbs !== undefined ? saved.orbs : true,
+        spotlight: saved.spotlight !== undefined ? saved.spotlight : true
+      };
+    } catch {
+      fxSettings = { transition: 'slide', speed: '1', orbs: true, spotlight: true };
+    }
+    applyFxSettings();
+  }
+
+  function applyFxSettings() {
+    document.documentElement.style.setProperty('--fx-speed', fxSettings.speed);
+    document.body.classList.toggle('no-orbs', !fxSettings.orbs);
+    document.body.classList.toggle('no-spotlight', !fxSettings.spotlight);
+    localStorage.setItem(FX_KEY, JSON.stringify(fxSettings));
+  }
 
   const DATA_SOURCE_META = [
     { key: 'sms', title: 'SMS / Payment Messages', sub: 'Auto-capture UPI & Bank SMS alerts' },
@@ -65,6 +91,38 @@
 
   const TAB_ORDER = ['statement', 'stocks', 'loans', 'lent', 'settings'];
 
+  function animateValue(el, target, prefix = '', suffix = '') {
+    if (!el) return;
+    if (fxSettings.transition === 'none') {
+      el.textContent = prefix + fmt(target) + suffix;
+      return;
+    }
+    const startVal = Number(el.dataset.val || 0);
+    el.dataset.val = target;
+    if (Math.abs(target - startVal) < 0.01) {
+      el.textContent = prefix + fmt(target) + suffix;
+      return;
+    }
+    const dur = Math.round(420 * Number(fxSettings.speed || 1));
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const cur = startVal + (target - startVal) * ease;
+      el.textContent = prefix + fmt(p < 1 ? Math.round(cur) : target) + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function positionGlider() {
+    const glider = document.getElementById('navGlider');
+    const activeBtn = document.querySelector('.nav-tab.active');
+    if (!glider || !activeBtn) return;
+    glider.style.width = `${activeBtn.offsetWidth}px`;
+    glider.style.transform = `translate3d(${activeBtn.offsetLeft - 5}px, 0, 0)`;
+  }
+
   function switchTab(tab) {
     const prevIdx = TAB_ORDER.indexOf(activeTab);
     const nextIdx = TAB_ORDER.indexOf(tab);
@@ -72,12 +130,13 @@
 
     activeTab = tab;
     document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    requestAnimationFrame(positionGlider);
     document.querySelectorAll('.tab-panel').forEach(p => {
       const isMatch = p.id === `tab-${tab}`;
-      p.classList.remove('active', 'slide-left', 'slide-right');
+      p.classList.remove('active', 'slide-left', 'slide-right', 'fx-slide', 'fx-flip', 'fx-curtain', 'fx-crt', 'fx-iris', 'fx-depth', 'fx-none');
       if (isMatch) {
         void p.offsetWidth; // restart fluid animation cleanly
-        p.classList.add('active', dirClass);
+        p.classList.add('active', `fx-${fxSettings.transition}`, dirClass);
       }
     });
 
@@ -139,12 +198,40 @@
     const received = rows.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
     const net = received - spent;
 
-    document.getElementById('stmtSpent').textContent = fmt(spent);
-    document.getElementById('stmtReceived').textContent = fmt(received);
+    animateValue(document.getElementById('stmtSpent'), spent);
+    animateValue(document.getElementById('stmtReceived'), received);
     const netEl = document.getElementById('stmtNet');
-    netEl.textContent = (net > 0 ? '+' : '') + fmt(net);
+    animateValue(netEl, net, net > 0 ? '+' : '');
     netEl.className = `kpi-value ${net >= 0 ? 'text-income' : 'text-expense'}`;
     document.getElementById('stmtCountSub').textContent = `${rows.length} payment(s) shown`;
+
+    const spendPct = received > 0 ? Math.min(100, Math.round((spent / received) * 100)) : (spent > 0 ? 100 : 0);
+    document.getElementById('stmtCashflowFill').style.width = `${spendPct}%`;
+    document.getElementById('stmtSpendPct').textContent = received > 0 ? `${spendPct}% of income spent` : `${rows.length} entries`;
+
+    // Visual Category Breakdown Bars (Expenses)
+    const catTotals = {};
+    rows.filter(r => r.type === 'expense').forEach(r => {
+      catTotals[r.category] = (catTotals[r.category] || 0) + r.amount;
+    });
+    const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+    const catBarsEl = document.getElementById('catBreakdownBars');
+    if (!sortedCats.length) {
+      catBarsEl.innerHTML = `<div class="sub">No expenses for this selection.</div>`;
+    } else {
+      catBarsEl.innerHTML = sortedCats.slice(0, 6).map(([cat, amt]) => {
+        const pct = spent > 0 ? Math.round((amt / spent) * 100) : 0;
+        return `
+          <div class="cat-bar-item">
+            <div class="cat-bar-top">
+              <span>${esc(cat)}</span>
+              <span>${fmt(amt)} (${pct}%)</span>
+            </div>
+            <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
 
     const listEl = document.getElementById('statementList');
     if (!rows.length) {
@@ -287,6 +374,10 @@
     const state = window.PayTrackStore.getState();
     const enabledSet = new Set(state.investingApps.filter(a => a.enabled).map(a => a.name));
 
+    // Always populate broker select in Add Stock modal before any early return
+    document.getElementById('stkBrokerInput').innerHTML = state.investingApps
+      .map(a => `<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');
+
     // Per-app P&L cards with ON/OFF switches
     document.getElementById('investingAppsGrid').innerHTML = state.investingApps.map(app => {
       const appHoldings = state.investments.filter(h => h.broker === app.name);
@@ -354,10 +445,6 @@
         </div>
       `;
     }).join('');
-
-    // Populate broker select in Add Stock modal
-    document.getElementById('stkBrokerInput').innerHTML = state.investingApps
-      .map(a => `<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');
   }
 
   function renderLoans() {
@@ -492,12 +579,14 @@
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     document.getElementById('darkModeSwitch').checked = isDark;
 
-    const cfg = window.SupabaseService.getConfig();
-    document.getElementById('sbStatusLabel').textContent = cfg.url ? `Connected: ${cfg.url}` : 'Local storage mode (click Configure to connect)';
-
     const hasPin = window.PayTrackStore.hasPin();
     document.getElementById('pinStatusLabel').textContent = hasPin ? 'PIN Protected (••••)' : 'Not set (protects Reset & Clear Data)';
     document.getElementById('openSetPinBtn').textContent = hasPin ? 'Change PIN' : 'Set PIN';
+
+    document.getElementById('fxTransitionSelect').value = fxSettings.transition;
+    document.getElementById('fxSpeedSelect').value = fxSettings.speed;
+    document.getElementById('fxOrbsSwitch').checked = fxSettings.orbs;
+    document.getElementById('fxSpotlightSwitch').checked = fxSettings.spotlight;
   }
 
   function populateStaticDropdowns() {
@@ -557,21 +646,21 @@
       if (activeTab === 'statement') openPaymentModal('manual');
       else if (activeTab === 'stocks') openModal('stockModal');
       else if (activeTab === 'loans') {
-        document.getElementById('loanDateInput').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('loanDateInput').value = window.PayTrackStore.localDateStr();
         openModal('loanModal');
       } else if (activeTab === 'lent') {
-        document.getElementById('lentDateInput').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('lentDateInput').value = window.PayTrackStore.localDateStr();
         openModal('lentModal');
       }
     });
 
     document.getElementById('stmtImportBtn').addEventListener('click', () => openPaymentModal('sms'));
     document.getElementById('openAddLoanBtn').addEventListener('click', () => {
-      document.getElementById('loanDateInput').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('loanDateInput').value = window.PayTrackStore.localDateStr();
       openModal('loanModal');
     });
     document.getElementById('openAddLentBtn').addEventListener('click', () => {
-      document.getElementById('lentDateInput').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('lentDateInput').value = window.PayTrackStore.localDateStr();
       openModal('lentModal');
     });
     document.getElementById('openAddBrokerBtn').addEventListener('click', () => openModal('brokerModal'));
@@ -579,12 +668,6 @@
     document.getElementById('openCalendarBtn').addEventListener('click', () => {
       renderCalendarModal();
       openModal('calendarModal');
-    });
-    document.getElementById('openSupabaseModalBtn').addEventListener('click', () => {
-      const cfg = window.SupabaseService.getConfig();
-      document.getElementById('sbUrlInput').value = cfg.url;
-      document.getElementById('sbKeyInput').value = cfg.anonKey;
-      openModal('supabaseModal');
     });
 
     document.querySelectorAll('[data-close]').forEach(b => {
@@ -835,14 +918,24 @@
       localStorage.setItem('paytrack_theme', theme);
     });
 
-    document.getElementById('saveSbBtn').addEventListener('click', () => {
-      window.SupabaseService.saveConfig(
-        document.getElementById('sbUrlInput').value,
-        document.getElementById('sbKeyInput').value
-      );
-      closeModal('supabaseModal');
-      toast('Supabase config saved');
-      renderSettings();
+    document.getElementById('fxTransitionSelect').addEventListener('change', e => {
+      fxSettings.transition = e.target.value;
+      applyFxSettings();
+      switchTab('settings');
+      toast(`Transition set to ${e.target.options[e.target.selectedIndex].text}`);
+    });
+    document.getElementById('fxSpeedSelect').addEventListener('change', e => {
+      fxSettings.speed = e.target.value;
+      applyFxSettings();
+      toast('Animation speed updated');
+    });
+    document.getElementById('fxOrbsSwitch').addEventListener('change', e => {
+      fxSettings.orbs = e.target.checked;
+      applyFxSettings();
+    });
+    document.getElementById('fxSpotlightSwitch').addEventListener('change', e => {
+      fxSettings.spotlight = e.target.checked;
+      applyFxSettings();
     });
 
     function openPinModal(mode, title, onVerified = null) {
@@ -869,19 +962,19 @@
       openPinModal('set', hasPin ? 'Change Security PIN' : 'Set 4-Digit Security PIN');
     });
 
-    document.getElementById('pinForm').addEventListener('submit', e => {
+    document.getElementById('pinForm').addEventListener('submit', async e => {
       e.preventDefault();
       const val = document.getElementById('pinValueInput').value.trim();
       if (pinModalState.mode === 'set') {
         if (window.PayTrackStore.hasPin()) {
           const cur = document.getElementById('pinCurrentInput').value.trim();
-          if (!window.PayTrackStore.verifyPin(cur)) {
+          if (!(await window.PayTrackStore.verifyPin(cur))) {
             toast('Current PIN is incorrect');
             return;
           }
         }
         try {
-          window.PayTrackStore.setPin(val);
+          await window.PayTrackStore.setPin(val);
           closeModal('pinModal');
           toast('Security PIN saved');
           renderSettings();
@@ -889,7 +982,7 @@
           toast(err.message);
         }
       } else {
-        if (!window.PayTrackStore.verifyPin(val)) {
+        if (!(await window.PayTrackStore.verifyPin(val))) {
           toast('Incorrect Security PIN');
           return;
         }
@@ -929,22 +1022,42 @@
         return;
       }
       const delTx = e.target.closest('[data-del-tx]');
-      if (delTx) { window.PayTrackStore.deleteTransaction(delTx.dataset.delTx); render(); return; }
+      if (delTx) {
+        if (confirm('Delete this payment?')) { window.PayTrackStore.deleteTransaction(delTx.dataset.delTx); render(); }
+        return;
+      }
 
       const delInv = e.target.closest('[data-del-inv]');
-      if (delInv) { window.PayTrackStore.deleteInvestment(delInv.dataset.delInv); render(); return; }
+      if (delInv) {
+        if (confirm('Delete this investment?')) { window.PayTrackStore.deleteInvestment(delInv.dataset.delInv); render(); }
+        return;
+      }
 
       const togLoan = e.target.closest('[data-toggle-loan]');
-      if (togLoan) { window.PayTrackStore.toggleLoanSettled(togLoan.dataset.toggleLoan); render(); return; }
+      if (togLoan) {
+        try { window.PayTrackStore.toggleLoanSettled(togLoan.dataset.toggleLoan); render(); }
+        catch (err) { toast(err.message); }
+        return;
+      }
 
       const delLoan = e.target.closest('[data-del-loan]');
-      if (delLoan) { window.PayTrackStore.deleteLoan(delLoan.dataset.delLoan); render(); return; }
+      if (delLoan) {
+        if (confirm('Delete this loan entry?')) { window.PayTrackStore.deleteLoan(delLoan.dataset.delLoan); render(); }
+        return;
+      }
 
       const togLend = e.target.closest('[data-toggle-lend]');
-      if (togLend) { window.PayTrackStore.toggleLendSettled(togLend.dataset.toggleLend); render(); return; }
+      if (togLend) {
+        try { window.PayTrackStore.toggleLendSettled(togLend.dataset.toggleLend); render(); }
+        catch (err) { toast(err.message); }
+        return;
+      }
 
       const delLend = e.target.closest('[data-del-lend]');
-      if (delLend) { window.PayTrackStore.deleteLend(delLend.dataset.delLend); render(); return; }
+      if (delLend) {
+        if (confirm('Delete this money lent entry?')) { window.PayTrackStore.deleteLend(delLend.dataset.delLend); render(); }
+        return;
+      }
 
       const recLoan = e.target.closest('[data-record-loan]');
       if (recLoan) { openRecordModal('loan', recLoan.dataset.recordLoan); return; }
@@ -962,7 +1075,10 @@
       }
 
       const delRem = e.target.closest('[data-del-rem]');
-      if (delRem) { window.PayTrackStore.deleteReminder(delRem.dataset.delRem); render(); return; }
+      if (delRem) {
+        if (confirm('Delete this reminder?')) { window.PayTrackStore.deleteReminder(delRem.dataset.delRem); render(); }
+        return;
+      }
 
       const calDay = e.target.closest('[data-cal-day]');
       if (calDay) {
@@ -989,11 +1105,13 @@
   function init() {
     const theme = localStorage.getItem('paytrack_theme') || 'light';
     document.documentElement.setAttribute('data-theme', theme);
-    window.SupabaseService.init();
+    loadFxSettings();
     window.PayTrackStore.load();
+    selectedCalDate = window.PayTrackStore.localDateStr();
     populateStaticDropdowns();
     bindEvents();
     initCursorReactivity();
+    window.addEventListener('resize', positionGlider);
     switchTab('statement');
   }
 

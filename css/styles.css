@@ -1,4 +1,5 @@
 :root {
+  --fx-speed: 1;
   --bg: #eef2ff;
   --surface: rgba(255, 255, 255, 0.64);
   --surface-solid: #ffffff;
@@ -182,6 +183,25 @@ body {
   box-shadow: var(--glass-highlight);
 }
 
+.nav-glider {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: 80px;
+  border-radius: 10px;
+  background: var(--surface-solid);
+  box-shadow: 0 3px 12px rgba(79, 70, 229, 0.16), var(--glass-highlight);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="dark"] .nav-glider {
+  background: rgba(99, 102, 241, 0.28);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
 .nav-tab {
   position: relative;
   z-index: 1;
@@ -195,29 +215,21 @@ body {
   cursor: pointer;
   padding: 7px 11px;
   white-space: nowrap;
-  transition: color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
+  transition: color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-tab:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.38);
   transform: translateY(-1px);
-}
-
-[data-theme="dark"] .nav-tab:hover {
-  background: rgba(255, 255, 255, 0.08);
 }
 
 .nav-tab:active { transform: scale(0.96); }
 
 .nav-tab.active {
   color: var(--primary);
-  background: var(--surface-solid);
-  box-shadow: 0 2px 10px rgba(79, 70, 229, 0.14), var(--glass-highlight);
 }
 
 [data-theme="dark"] .nav-tab.active {
-  background: rgba(99, 102, 241, 0.22);
   color: #e0e7ff;
 }
 
@@ -292,34 +304,132 @@ body {
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
-.tab-panel.slide-right {
-  animation: fluidSlideRight 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+/* 1. Liquid Slide */
+.tab-panel.fx-slide.slide-right {
+  animation: fluidSlideRight calc(0.55s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-panel.fx-slide.slide-left {
+  animation: fluidSlideLeft calc(0.55s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.tab-panel.slide-left {
-  animation: fluidSlideLeft 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+/* 2. 3D Book Flip (Habit OS #16/#22) */
+.tab-panel.fx-flip.slide-right {
+  transform-origin: 0% 50%;
+  animation: bookFlipRight calc(0.68s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-panel.fx-flip.slide-left {
+  transform-origin: 100% 50%;
+  animation: bookFlipLeft calc(0.68s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-panel.fx-flip .kpi-card {
+  animation: flipCardIn calc(0.6s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* 3. Diagonal Slash (Habit OS #100) */
+.tab-panel.fx-curtain.slide-right {
+  animation: slashRight calc(0.65s * var(--fx-speed)) cubic-bezier(0.4, 0, 0.15, 1) both;
+}
+.tab-panel.fx-curtain.slide-left {
+  animation: slashLeft calc(0.65s * var(--fx-speed)) cubic-bezier(0.4, 0, 0.15, 1) both;
+}
+.tab-panel.fx-curtain .kpi-card {
+  animation: slideSkewIn calc(0.55s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* 4. CRT Warp (Habit OS #99) */
+.tab-panel.fx-crt.active {
+  transform-origin: 50% 40%;
+  animation: crtWarp calc(0.62s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 5. Iris Bloom (Habit OS #98) */
+.tab-panel.fx-iris.active {
+  animation: irisReveal calc(0.72s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-panel.fx-iris .kpi-card,
+.tab-panel.fx-iris .card {
+  animation: popElastic calc(0.6s * var(--fx-speed)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 
 @keyframes fluidSlideRight {
-  0% { opacity: 0; transform: translateX(30px) scale(0.985); filter: blur(8px); }
-  100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+  0% { opacity: 0; transform: translate3d(72px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-
 @keyframes fluidSlideLeft {
-  0% { opacity: 0; transform: translateX(-30px) scale(0.985); filter: blur(8px); }
-  100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+  0% { opacity: 0; transform: translate3d(-72px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-.tab-panel.active .kpi-card {
-  animation: fadeSlideSoft 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+@keyframes bookFlipRight {
+  0% { opacity: 0; transform: perspective(1100px) rotateY(34deg) translate3d(40px, 0, -60px) scale(0.9); }
+  100% { opacity: 1; transform: perspective(1100px) rotateY(0deg) translate3d(0, 0, 0) scale(1); }
 }
-.tab-panel.active .kpi-card:nth-child(1) { animation-delay: 0.02s; }
-.tab-panel.active .kpi-card:nth-child(2) { animation-delay: 0.07s; }
-.tab-panel.active .kpi-card:nth-child(3) { animation-delay: 0.12s; }
+@keyframes bookFlipLeft {
+  0% { opacity: 0; transform: perspective(1100px) rotateY(-34deg) translate3d(-40px, 0, -60px) scale(0.9); }
+  100% { opacity: 1; transform: perspective(1100px) rotateY(0deg) translate3d(0, 0, 0) scale(1); }
+}
+@keyframes flipCardIn {
+  0% { opacity: 0; transform: perspective(800px) rotateX(42deg) translateY(20px); }
+  100% { opacity: 1; transform: perspective(800px) rotateX(0deg) translateY(0); }
+}
 
-.tab-panel.active .card {
-  animation: fadeSlideSoft 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: 0.08s;
+@keyframes slashRight {
+  0% { opacity: 0.2; clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); }
+  100% { opacity: 1; clip-path: polygon(-20% 0, 100% 0, 100% 100%, 0% 100%); }
+}
+@keyframes slashLeft {
+  0% { opacity: 0.2; clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
+  100% { opacity: 1; clip-path: polygon(0 0, 120% 0, 100% 100%, 0 100%); }
+}
+@keyframes slideSkewIn {
+  0% { opacity: 0; transform: translate3d(48px, 0, 0) skewX(-8deg); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) skewX(0deg); }
+}
+
+@keyframes crtWarp {
+  0% { opacity: 0; transform: scale(0.15, 0.02); }
+  45% { opacity: 1; transform: scale(1.02, 0.025); }
+  100% { opacity: 1; transform: scale(1, 1); }
+}
+
+@keyframes irisReveal {
+  0% { opacity: 0.25; clip-path: circle(0% at 50% 22%); }
+  100% { opacity: 1; clip-path: circle(145% at 50% 22%); }
+}
+@keyframes popElastic {
+  0% { opacity: 0; transform: scale(0.78); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.tab-panel.fx-slide .kpi-card {
+  animation: fadeSlideSoft calc(0.45s * var(--fx-speed)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.tab-panel.active:not(.fx-none) .kpi-card:nth-child(1) { animation-delay: calc(0.03s * var(--fx-speed)); }
+.tab-panel.active:not(.fx-none) .kpi-card:nth-child(2) { animation-delay: calc(0.09s * var(--fx-speed)); }
+.tab-panel.active:not(.fx-none) .kpi-card:nth-child(3) { animation-delay: calc(0.15s * var(--fx-speed)); }
+
+/* FX Toggle States */
+body.no-orbs .liquid-bg { display: none; }
+body.no-spotlight .kpi-card::before,
+body.no-spotlight .card::before,
+body.no-spotlight .broker-card::before,
+body.no-spotlight .rem-card::before { display: none; }
+body.no-spotlight .kpi-card:hover,
+body.no-spotlight .broker-card:hover,
+body.no-spotlight .rem-card:hover,
+body.no-spotlight .list-row:hover {
+  transform: none;
+  box-shadow: var(--glass-highlight), var(--shadow);
+}
+
+.fx-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .fx-grid { grid-template-columns: 1fr; }
 }
 
 @keyframes fadeSlideSoft {
@@ -858,7 +968,88 @@ select:focus, input:focus, textarea:focus { border-color: var(--primary); }
 .hidden { display: none !important; }
 
 .toast-wrap { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 200; }
-.toast { background: var(--text); color: var(--surface); padding: 10px 15px; border-radius: 10px; font-size: 0.84rem; font-weight: 600; }
+.toast {
+  background: var(--text);
+  color: var(--surface-solid);
+  padding: 11px 16px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.25);
+  animation: toastSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translate3d(20px, 12px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Cashflow Bar & Category Breakdown Bars */
+.cashflow-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cashflow-bar {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.cashflow-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #4f46e5, #ef4444);
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cashflow-pct {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cat-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.cat-bar-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.cat-bar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.cat-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.16);
+  overflow: hidden;
+}
+
+.cat-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), #38bdf8);
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
 @media (max-width: 960px) {
   .nav-inner { display: flex; flex-wrap: wrap; justify-content: space-between; height: auto; padding: 12px 16px; }

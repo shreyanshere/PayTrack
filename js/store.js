@@ -1,10 +1,13 @@
 /**
  * PayTrack Persistent Store
  * Manages Unified Statement transactions, Data Sources (ON/OFF),
- * Investing Apps (ON/OFF + custom brokers), Stock/SIP holdings, and Loans/Debts.
+ * Investing Apps (ON/OFF + custom brokers), Stock/SIP holdings, Loans/Debts,
+ * Money Lent, Monthly Reminders, and SHA-256 Security PIN.
  */
 window.PayTrackStore = (() => {
   const STORAGE_KEY = 'paytrack_data_v1';
+  const BACKUP_KEY = 'paytrack_data_corrupted_backup';
+  const PIN_KEY = 'paytrack_pin_hash_v1';
 
   const PAYMENT_APPS = [
     { id: 'YONO SBI', name: 'YONO SBI', emoji: '🏦', color: '#1d4ed8' },
@@ -14,13 +17,14 @@ window.PayTrackStore = (() => {
     { id: 'WhatsApp Pay', name: 'WhatsApp Pay', emoji: '💬', color: '#16a34a' },
     { id: 'FamPay', name: 'FamPay', emoji: '⚡', color: '#d97706' },
     { id: 'Zerodha / Groww', name: 'Stocks / SIP', emoji: '📈', color: '#059669' },
+    { id: 'CRED', name: 'CRED', emoji: '🖤', color: '#334155' },
     { id: 'Manual', name: 'Manual', emoji: '📝', color: '#64748b' }
   ];
 
   const CATEGORIES = [
     'Food & Dining', 'Shopping', 'Transportation', 'Bills & Utilities',
     'Entertainment', 'Health', 'Education', 'Travel', 'Investments & SIP',
-    'Salary', 'Freelance', 'Other'
+    'Salary', 'Freelance', 'Dividends & Returns', 'Other'
   ];
 
   let state = {
@@ -32,6 +36,11 @@ window.PayTrackStore = (() => {
     reminders: [],
     dataSources: { sms: true, email: true, csv: true, manual: true }
   };
+
+  function localDateStr(d = new Date()) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
 
   function uid() {
     if (crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -54,7 +63,7 @@ window.PayTrackStore = (() => {
     const daysAgo = n => {
       const d = new Date(now);
       d.setDate(d.getDate() - n);
-      return d.toISOString().slice(0, 10);
+      return localDateStr(d);
     };
 
     return {
@@ -84,12 +93,12 @@ window.PayTrackStore = (() => {
         { id: uid(), name: 'SBI Bluechip Fund', broker: 'YONO SBI', investedAmount: 20000, currentValue: 22900, sourceChannel: 'CSV' }
       ],
       loans: [
-        { id: uid(), personName: 'Rahul Sharma', amount: 2500, note: 'Bike repair', takenDate: daysAgo(9), settled: false },
-        { id: uid(), personName: 'Amit Verma', amount: 850, note: 'Dinner split', takenDate: daysAgo(3), settled: false }
+        { id: uid(), personName: 'Rahul Sharma', amount: 2500, note: 'Bike repair', takenDate: daysAgo(9), settled: false, history: [] },
+        { id: uid(), personName: 'Amit Verma', amount: 850, note: 'Dinner split', takenDate: daysAgo(3), settled: false, history: [] }
       ],
       lends: [
-        { id: uid(), borrowerName: 'Karan Mehta', amount: 3000, note: 'Concert tickets', givenDate: daysAgo(10), settled: false },
-        { id: uid(), borrowerName: 'Neha Singh', amount: 1200, note: 'Cab fare', givenDate: daysAgo(2), settled: false }
+        { id: uid(), borrowerName: 'Karan Mehta', amount: 3000, note: 'Concert tickets', givenDate: daysAgo(10), settled: false, history: [] },
+        { id: uid(), borrowerName: 'Neha Singh', amount: 1200, note: 'Cab fare', givenDate: daysAgo(2), settled: false, history: [] }
       ],
       reminders: [
         { id: uid(), title: 'Rent to Landlord', amount: 15000, dueDay: 5, category: 'Bills & Utilities', sourceApp: 'YONO SBI', paidMonths: [] },
@@ -99,26 +108,37 @@ window.PayTrackStore = (() => {
   }
 
   function load() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        state = buildSeedData();
-        save();
-      } else {
-        const parsed = JSON.parse(raw);
-        const seed = buildSeedData();
-        state = {
-          transactions: parsed.transactions || [],
-          investments: parsed.investments || [],
-          investingApps: parsed.investingApps || seed.investingApps,
-          loans: parsed.loans || [],
-          lends: parsed.lends || seed.lends,
-          reminders: parsed.reminders || seed.reminders,
-          dataSources: parsed.dataSources || seed.dataSources
-        };
-      }
-    } catch {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
       state = buildSeedData();
+      save();
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      const seed = buildSeedData();
+      state = {
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        investments: Array.isArray(parsed.investments) ? parsed.investments : [],
+        investingApps: Array.isArray(parsed.investingApps) ? parsed.investingApps : seed.investingApps,
+        loans: Array.isArray(parsed.loans) ? parsed.loans : [],
+        lends: Array.isArray(parsed.lends) ? parsed.lends : [],
+        reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
+        dataSources: parsed.dataSources || seed.dataSources
+      };
+    } catch {
+      // Preserve corrupted payload in backup instead of silently overwriting with demo data
+      localStorage.setItem(BACKUP_KEY, raw);
+      const seed = buildSeedData();
+      state = {
+        transactions: [],
+        investments: [],
+        investingApps: seed.investingApps,
+        loans: [],
+        lends: [],
+        reminders: [],
+        dataSources: seed.dataSources
+      };
     }
   }
 
@@ -131,8 +151,23 @@ window.PayTrackStore = (() => {
   }
 
   function deleteTransaction(id) {
+    const target = state.transactions.find(t => t.id === id);
+    if (target && target.reminderId && target.reminderMonth) {
+      const rem = state.reminders.find(r => r.id === target.reminderId);
+      if (rem && Array.isArray(rem.paidMonths)) {
+        rem.paidMonths = rem.paidMonths.filter(m => m !== target.reminderMonth);
+      }
+    }
     state.transactions = state.transactions.filter(t => t.id !== id);
     save();
+  }
+
+  function isRealReferenceId(ref) {
+    const s = String(ref || '').trim().toLowerCase();
+    if (!s || s.length < 4) return false;
+    if (/^(na|n\/a|nil|none|null|-+)$/.test(s)) return false;
+    if (/^(.)\1+$/.test(s)) return false; // e.g. 0000, 999999
+    return true;
   }
 
   function bulkImport(items, channel) {
@@ -140,10 +175,13 @@ window.PayTrackStore = (() => {
     let skipped = 0;
     for (const raw of items) {
       const dup = state.transactions.some(ex => {
-        if (raw.referenceId && ex.referenceId && raw.referenceId === ex.referenceId) return true;
-        return ex.dateTime.slice(0, 10) === raw.dateTime.slice(0, 10) &&
-          Math.abs(ex.amount - Number(raw.amount)) < 0.01 &&
-          ex.description.toLowerCase() === raw.description.toLowerCase();
+        const sameDate = ex.dateTime.slice(0, 10) === raw.dateTime.slice(0, 10);
+        const sameAmt = Math.abs(ex.amount - Number(raw.amount)) < 0.01;
+        if (isRealReferenceId(raw.referenceId) && isRealReferenceId(ex.referenceId) &&
+            raw.referenceId === ex.referenceId && sameDate && sameAmt) {
+          return true;
+        }
+        return sameDate && sameAmt && ex.description.toLowerCase() === raw.description.toLowerCase();
       });
       if (dup) { skipped++; continue; }
       state.transactions.push({ id: uid(), ...raw, sourceChannel: channel, amount: Number(raw.amount) });
@@ -207,7 +245,8 @@ window.PayTrackStore = (() => {
       amount: Number(loan.amount),
       note: loan.note.trim(),
       takenDate: loan.takenDate,
-      settled: false
+      settled: false,
+      history: []
     };
     state.loans.unshift(item);
     save();
@@ -216,10 +255,12 @@ window.PayTrackStore = (() => {
 
   function toggleLoanSettled(id) {
     const l = state.loans.find(x => x.id === id);
-    if (l) {
-      l.settled = !l.settled;
-      save();
+    if (!l) return;
+    if (l.settled && l.amount <= 0) {
+      throw new Error('Balance is ₹0. Use Record → Add More to reopen.');
     }
+    l.settled = !l.settled;
+    save();
   }
 
   function deleteLoan(id) {
@@ -234,7 +275,8 @@ window.PayTrackStore = (() => {
       amount: Number(lend.amount),
       note: lend.note.trim(),
       givenDate: lend.givenDate,
-      settled: false
+      settled: false,
+      history: []
     };
     state.lends.unshift(item);
     save();
@@ -243,10 +285,12 @@ window.PayTrackStore = (() => {
 
   function toggleLendSettled(id) {
     const l = state.lends.find(x => x.id === id);
-    if (l) {
-      l.settled = !l.settled;
-      save();
+    if (!l) return;
+    if (l.settled && l.amount <= 0) {
+      throw new Error('Balance is ₹0. Use Record → Add More to reopen.');
     }
+    l.settled = !l.settled;
+    save();
   }
 
   function deleteLend(id) {
@@ -264,6 +308,9 @@ window.PayTrackStore = (() => {
     if (!Array.isArray(item.history)) item.history = [];
 
     if (action === 'repay') {
+      if (amt > item.amount) {
+        throw new Error(`Amount exceeds remaining balance (₹${item.amount})`);
+      }
       item.amount = Math.max(0, Number((item.amount - amt).toFixed(2)));
       if (item.amount === 0) item.settled = true;
     } else {
@@ -272,7 +319,7 @@ window.PayTrackStore = (() => {
     }
 
     item.history.unshift({
-      date: new Date().toISOString().slice(0, 10),
+      date: localDateStr(),
       action,
       amount: amt,
       note: note.trim(),
@@ -318,9 +365,12 @@ window.PayTrackStore = (() => {
     if (!Array.isArray(rem.paidMonths)) rem.paidMonths = [];
     if (!rem.paidMonths.includes(monthKey)) {
       rem.paidMonths.push(monthKey);
+      const [yy, mm] = monthKey.split('-').map(Number);
+      const lastDayOfMonth = new Date(yy, mm, 0).getDate();
+      const clampedDay = Math.min(lastDayOfMonth, rem.dueDay);
       const now = new Date();
       const pad = n => String(n).padStart(2, '0');
-      const dateStr = `${monthKey}-${pad(Math.min(28, rem.dueDay))}`;
+      const dateStr = `${monthKey}-${pad(clampedDay)}`;
       addTransaction({
         type: 'expense',
         amount: rem.amount,
@@ -329,7 +379,9 @@ window.PayTrackStore = (() => {
         dateTime: `${dateStr}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
         paymentMethod: 'UPI',
         sourceApp: rem.sourceApp,
-        sourceChannel: 'Manual'
+        sourceChannel: 'Manual',
+        reminderId: rem.id,
+        reminderMonth: monthKey
       });
       save();
     }
@@ -341,21 +393,40 @@ window.PayTrackStore = (() => {
     save();
   }
 
-  const PIN_KEY = 'paytrack_pin_v1';
+  async function hashPin(pin) {
+    const text = `paytrack_salt_${String(pin || '').trim()}`;
+    if (window.crypto && window.crypto.subtle) {
+      const buf = new TextEncoder().encode(text);
+      const digest = await window.crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'fnv_' + (h >>> 0).toString(16);
+  }
+
   function hasPin() {
     return Boolean(localStorage.getItem(PIN_KEY));
   }
-  function setPin(pin) {
+
+  async function setPin(pin) {
     const clean = String(pin || '').trim();
     if (!/^\d{4}$/.test(clean)) throw new Error('PIN must be exactly 4 digits');
-    localStorage.setItem(PIN_KEY, clean);
+    localStorage.setItem(PIN_KEY, await hashPin(clean));
   }
-  function verifyPin(pin) {
-    return localStorage.getItem(PIN_KEY) === String(pin || '').trim();
+
+  async function verifyPin(pin) {
+    const stored = localStorage.getItem(PIN_KEY);
+    if (!stored) return false;
+    return stored === await hashPin(pin);
   }
 
   return {
     load,
+    localDateStr,
     getState: () => state,
     getPaymentApps: () => PAYMENT_APPS,
     getCategories: () => CATEGORIES,
