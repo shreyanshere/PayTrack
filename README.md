@@ -1,5 +1,7 @@
 # PayTrack — Unified Multi-App Payment, Stocks & Loan Tracker
 
+**Live Demo:** https://shreyanshere.github.io/PayTrack/
+
 A modern, responsive personal finance web app with a **Liquid Glass** UI (Light & Dark mode) that brings fragmented payments across **YONO SBI, Paytm, PhonePe, GPay, WhatsApp Pay, FamPay, CRED, and Stock/SIP apps** into one concise monthly statement.
 
 ## Key Features
