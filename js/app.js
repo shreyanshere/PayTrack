@@ -163,7 +163,7 @@
     requestAnimationFrame(positionGlider);
     document.querySelectorAll('.tab-panel').forEach(p => {
       const isMatch = p.id === `tab-${tab}`;
-      p.classList.remove('active', 'slide-left', 'slide-right', 'fx-slide', 'fx-flip', 'fx-curtain', 'fx-crt', 'fx-iris', 'fx-depth', 'fx-none');
+      p.classList.remove('active', 'slide-left', 'slide-right', 'fx-slide', 'fx-flip', 'fx-curtain', 'fx-crt', 'fx-iris', 'fx-swing', 'fx-inset', 'fx-depth', 'fx-none');
       if (isMatch) {
         void p.offsetWidth; // restart fluid animation cleanly
         p.classList.add('active', `fx-${fxSettings.transition}`, dirClass);
@@ -954,10 +954,21 @@
     });
 
     // Settings
+    function triggerUnderlineGrow(id) {
+      const line = document.getElementById(id);
+      if (!line) return;
+      line.classList.remove('grow');
+      void line.offsetWidth;
+      line.classList.add('grow');
+    }
+
     document.getElementById('darkModeSwitch').addEventListener('change', e => {
+      document.body.classList.add('palette-morph');
       const theme = e.target.checked ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', theme);
       localStorage.setItem('paytrack_theme', theme);
+      triggerUnderlineGrow('themeHeaderUnderline');
+      setTimeout(() => document.body.classList.remove('palette-morph'), 600);
     });
 
     document.getElementById('fxTransitionSelect').addEventListener('change', e => {
@@ -1131,8 +1142,29 @@
 
       const palBtn = e.target.closest('[data-pick-palette]');
       if (palBtn) {
+        const rect = palBtn.getBoundingClientRect();
+        const wx = `${Math.round(rect.left + rect.width / 2)}px`;
+        const wy = `${Math.round(rect.top + rect.height / 2)}px`;
+        document.body.classList.add('palette-morph');
         applyPalette(palBtn.dataset.pickPalette);
+        const pal = PALETTES.find(x => x.id === activePaletteId);
+        const wave = document.getElementById('paletteWave');
+        if (wave && pal) {
+          wave.style.setProperty('--wx', wx);
+          wave.style.setProperty('--wy', wy);
+          wave.style.setProperty('--wave-color', hexToRgba(pal.primary, 0.36));
+          wave.classList.remove('burst');
+          void wave.offsetWidth;
+          wave.classList.add('burst');
+        }
         renderSettings();
+        const line = document.getElementById('paletteHeaderUnderline');
+        if (line) {
+          line.classList.remove('grow');
+          void line.offsetWidth;
+          line.classList.add('grow');
+        }
+        setTimeout(() => document.body.classList.remove('palette-morph'), 600);
         toast('Color palette applied');
       }
     });

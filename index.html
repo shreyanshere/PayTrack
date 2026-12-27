@@ -20,6 +20,7 @@
     <div class="liquid-orb orb-2"></div>
     <div class="liquid-orb orb-3"></div>
   </div>
+  <div class="palette-wave" id="paletteWave" aria-hidden="true"></div>
 
   <!-- Clean Top Navbar (PayTrack Style) -->
   <header class="navbar">
@@ -256,8 +257,9 @@
               <p class="sub">Appearance, Security PIN, and data management (saved locally in your browser)</p>
             </div>
           </div>
+          <div class="palette-underline" id="themeHeaderUnderline" aria-hidden="true"></div>
           <div class="settings-list">
-            <div class="setting-row">
+            <div class="setting-row" id="darkModeRow">
               <div>
                 <div class="setting-title">Dark Mode</div>
                 <div class="sub">Switch between light and dark theme</div>
@@ -353,13 +355,14 @@
           </div>
         </div>
 
-        <div class="card" style="grid-column: 1 / -1;">
+        <div class="card" id="paletteSectionCard" style="grid-column: 1 / -1;">
           <div class="card-head">
             <div>
               <h2>Color Palettes</h2>
               <p class="sub">Curated 5-color themes from Design Resource Library — click any palette to apply</p>
             </div>
           </div>
+          <div class="palette-underline" id="paletteHeaderUnderline" aria-hidden="true"></div>
           <div class="palette-grid" id="paletteGrid"></div>
         </div>
       </div>

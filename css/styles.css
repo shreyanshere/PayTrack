@@ -1063,6 +1063,8 @@ select:focus, input:focus, textarea:focus { border-color: var(--primary); }
 }
 
 .palette-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1074,7 +1076,77 @@ select:focus, input:focus, textarea:focus { border-color: var(--primary); }
   text-align: left;
   font-family: inherit;
   color: var(--text);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.palette-card::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), var(--accent-2));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.palette-card.active::after {
+  transform: scaleX(1);
+}
+
+.palette-underline {
+  height: 3px;
+  border-radius: 999px;
+  margin: -6px 0 14px;
+  background: linear-gradient(90deg, var(--primary), var(--accent-2));
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.palette-underline.grow {
+  animation: underlineGrow 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes underlineGrow {
+  0% { transform: scaleX(0); opacity: 0.4; }
+  65% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0.55; }
+}
+
+/* Smooth Color Morph when switching palettes or theme */
+body.palette-morph,
+body.palette-morph .navbar,
+body.palette-morph .card,
+body.palette-morph .kpi-card,
+body.palette-morph .btn-primary,
+body.palette-morph .nav-glider,
+body.palette-morph .nav-tab,
+body.palette-morph .liquid-orb,
+body.palette-morph .slider {
+  transition: background 0.55s ease, color 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease !important;
+}
+
+/* Radial Color Ripple Wave on Palette Switch */
+.palette-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), var(--wave-color, rgba(0, 140, 158, 0.38)), transparent 70%);
+}
+
+.palette-wave.burst {
+  animation: paletteWaveBurst 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes paletteWaveBurst {
+  0% { opacity: 0.85; clip-path: circle(0px at var(--wx, 50%) var(--wy, 50%)); }
+  60% { opacity: 0.55; clip-path: circle(120vmax at var(--wx, 50%) var(--wy, 50%)); }
+  100% { opacity: 0; clip-path: circle(160vmax at var(--wx, 50%) var(--wy, 50%)); }
 }
 
 .palette-card:hover { transform: translateY(-2px); }
